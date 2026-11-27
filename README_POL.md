@@ -27,8 +27,8 @@ Funcionalidade de notificação de alteração da política de privacidade: apó
 Requisito: **Python 3.10+** (já vem no Ubuntu/WSL; no Windows, instale em python.org).
 
 ```bash
-git clone <URL-DO-REPOSITORIO>
-cd <pasta-do-repositorio>
+git clone https://github.com/allysson19/privacy-policy-notice.git
+cd privacy-policy-notice
 python3 run.py
 ```
 
