@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel administrativo – Sou Energy</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f6f6f6; color: #222; }
+  header { background: #333; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; }
+  header a { color: #fff; }
+  main { max-width: 860px; margin: 24px auto; padding: 0 16px; display: grid; gap: 24px; }
+  section { background: #fff; border-radius: 8px; padding: 24px; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+  label { display: block; margin: 12px 0 4px; font-weight: 600; }
+  input[type=text], textarea { width: 100%; box-sizing: border-box; padding: 8px; font: inherit; }
+  textarea { min-height: 120px; }
+  button { background: #f58220; color: #fff; border: 0; border-radius: 6px; padding: 10px 18px; cursor: pointer; margin-top: 16px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eee; }
+  .badge { padding: 2px 10px; border-radius: 12px; font-size: .85rem; }
+  .yes { background: #d6f5dd; color: #11632b; } .no { background: #fde0e0; color: #8a1c1c; }
+  #msg { margin-left: 12px; }
+</style>
+</head>
+<body>
+<header><strong>Painel administrativo</strong><a href="/">Voltar ao site</a></header>
+<main>
+  <section>
+    <h2>Notificação de política de privacidade</h2>
+    <label><input type="checkbox" id="enabled"> Exibir notificação aos usuários</label>
+    <label for="version">Versão da política (alterar exige novo aceite de todos)</label>
+    <input type="text" id="version">
+    <label for="title">Título do modal</label>
+    <input type="text" id="title">
+    <label for="content">Texto dos termos</label>
+    <textarea id="content"></textarea>
+    <button id="save">Salvar</button><span id="msg"></span>
+  </section>
+  <section>
+    <h2>Usuários</h2>
+    <table>
+      <thead><tr><th>ID</th><th>Nome</th><th>E-mail</th><th>Política de privacidade</th><th>Aceito em (UTC)</th></tr></thead>
+      <tbody id="grid"></tbody>
+    </table>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+
+async function api(path, options = {}) {
+  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Erro");
+  return data;
+}
+
+async function loadSettings() {
+  const s = await api("/api/admin/settings");
+  $("enabled").checked = s.enabled;
+  $("version").value = s.version;
+  $("title").value = s.title;
+  $("content").value = s.content;
+}
+
+async function loadGrid() {
+  const users = await api("/api/admin/users");
+  const body = $("grid");
+  body.innerHTML = "";
+  users.forEach((u) => {
+    const tr = body.insertRow();
+    [u.id, u.name, u.email].forEach((v) => { tr.insertCell().textContent = v; });
+    const badge = document.createElement("span");
+    badge.className = "badge " + (u.accepted ? "yes" : "no");
+    badge.textContent = u.accepted ? "Aceito" : "Não aceito";
+    tr.insertCell().appendChild(badge);
+    tr.insertCell().textContent = u.accepted_at || "—";
+  });
+}
+
+$("save").onclick = async () => {
+  try {
+    await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({
+      enabled: $("enabled").checked, version: $("version").value,
+      title: $("title").value, content: $("content").value }) });
+    $("msg").textContent = "Salvo!";
+    loadGrid();
+  } catch (e) { $("msg").textContent = e.message; }
+};
+
+loadSettings().then(loadGrid);
+</script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loja Demo – Sou Energy</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f6f6f6; color: #222; }
+  header { background: #f58220; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; }
+  header a { color: #fff; }
+  main { max-width: 640px; margin: 32px auto; padding: 0 16px; }
+  .card { background: #fff; border-radius: 8px; padding: 24px; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+  select, button { font-size: 1rem; padding: 8px 12px; }
+  button.primary { background: #f58220; color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
+  #overlay { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none;
+             align-items: center; justify-content: center; padding: 16px; }
+  #modal { background: #fff; border-radius: 8px; max-width: 520px; width: 100%; max-height: 85vh;
+           display: flex; flex-direction: column; }
+  #modal h2 { margin: 0; padding: 20px 24px 0; }
+  #modal-content { padding: 16px 24px; overflow-y: auto; white-space: pre-wrap; }
+  #modal-footer { padding: 16px 24px; text-align: right; border-top: 1px solid #eee; }
+  .error { color: #b00020; margin: 0 24px 8px; }
+</style>
+</head>
+<body>
+<header><strong>Loja Demo</strong><a href="/admin">Painel administrativo</a></header>
+<main>
+  <div class="card" id="login-box">
+    <h1>Login (simulado)</h1>
+    <p>Escolha um usuário para entrar:</p>
+    <select id="user-select"></select>
+    <button class="primary" id="login-btn">Entrar</button>
+  </div>
+  <div class="card" id="home" hidden>
+    <h1>Bem-vindo(a)!</h1>
+    <p>Você está logado. <button id="logout-btn">Sair</button></p>
+  </div>
+</main>
+
+<div id="overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div id="modal">
+    <h2 id="modal-title"></h2>
+    <div id="modal-content"></div>
+    <p class="error" id="modal-error" hidden></p>
+    <div id="modal-footer"><button class="primary" id="accept-btn">Li e aceito</button></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+async function api(path, options = {}) {
+  const res = await fetch(path, {
+    headers: { "Content-Type": "application/json" },
+    ...options,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Erro");
+  return data;
+}
+
+async function loadUsers() {
+  const users = await api("/api/users");
+  $("user-select").innerHTML = users
+    .map((u) => `<option value="${u.id}"></option>`).join("");
+  users.forEach((u, i) => { $("user-select").options[i].textContent = `${u.name} (${u.email})`; });
+}
+
+async function checkNotice() {
+  try {
+    const notice = await api("/api/notice");
+    $("login-box").hidden = true;
+    $("home").hidden = false;
+    if (notice.show) openModal(notice);
+  } catch (e) {            // 401: não logado
+    $("login-box").hidden = false;
+    $("home").hidden = true;
+  }
+}
+
+function openModal(notice) {
+  $("modal-title").textContent = notice.title;
+  $("modal-content").textContent = notice.content;   // textContent evita XSS
+  $("modal-error").hidden = true;
+  $("overlay").style.display = "flex";
+}
+
+$("login-btn").onclick = async () => {
+  await api("/api/login", { method: "POST", body: JSON.stringify({ user_id: Number($("user-select").value) }) });
+  checkNotice();                                   // verifica o aceite logo após o login
+};
+$("logout-btn").onclick = async () => { await api("/api/logout", { method: "POST" }); checkNotice(); };
+$("accept-btn").onclick = async () => {
+  try {
+    await api("/api/notice/accept", { method: "POST" });
+    $("overlay").style.display = "none";
+  } catch (e) {
+    $("modal-error").textContent = "Não foi possível registrar o aceite. Tente novamente.";
+    $("modal-error").hidden = false;
+  }
+};
+
+loadUsers().then(checkNotice);
+</script>
+</body>
+</html>
